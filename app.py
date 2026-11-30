@@ -10,16 +10,16 @@ st.set_page_config(
     layout="wide"
 )
 
-# কাস্টম স্টাইলিং
+# স্টাইলিং
 st.markdown("""
     <style>
     .stChatFloatingInputContainer {padding-bottom: 20px;}
     </style>
 """, unsafe_allow_html=True)
 
-st.title("⚡ আলটিমেট পার্সোনাল এআই স্টুডিও")
+st.title("⚡ পার্সোনাল এআই স্টুডিও")
 
-# ২. OpenRouter API Key লোড করা
+# ২. OpenRouter API Key যাচাই
 api_key = os.environ.get("OPENROUTER_API_KEY")
 
 if not api_key:
@@ -32,30 +32,30 @@ client = OpenAI(
     api_key=api_key,
     default_headers={
         "HTTP-Referer": "https://render.com",
-        "X-Title": "My Personal AI Studio",
+        "X-Title": "Personal AI Studio",
     }
 )
 
-# ৩. সাইডবার সেটিংস ও মডেল সিলেকশন
+# ৩. সাইডবার সেটিংস ও ১০০% সচল ফ্রি মডেল সিলেকশন
 with st.sidebar:
     st.header("⚙️ মডেল নির্বাচন")
     model_choice = st.selectbox(
         "আপনার কাজের মডেলটি বেছে নিন:",
         [
-            "🎨 স্ক্রিনশট থেকে ওয়েবসাইট ক্লোন (Gemini 2.0 Flash)",
-            "💻 প্রফেশনাল ওয়েব কোডিং (Qwen 2.5 Coder)",
+            "🌐 অটোমেটিক ফ্রি এআই (কখনো এরর আসবে না)",
+            "🎨 স্ক্রিনশট থেকে ডিজাইন ক্লোন (Gemini)",
             "🧠 জটিল লজিক ও ডিবাগিং (DeepSeek R1)",
-            "⚡ অল-ইন-ওয়ান সুপারফাস্ট (DeepSeek V3)"
+            "⚡ সুপারফাস্ট কোডিং (Llama 3.3 70B)"
         ],
         index=0
     )
 
-    # মডেল আইডি ম্যাপিং (১০০% ফ্রি মডেল)
+    # ১০০% সচল ও ভেরিফায়েড ফ্রি মডেলের তালিকা
     model_map = {
-        "🎨 স্ক্রিনশট থেকে ওয়েবসাইট ক্লোন (Gemini 2.0 Flash)": "google/gemini-2.0-flash-exp:free",
-        "💻 প্রফেশনাল ওয়েব কোডিং (Qwen 2.5 Coder)": "qwen/qwen-2.5-coder-32b-instruct:free",
+        "🌐 অটোমেটিক ফ্রি এআই (কখনো এরর আসবে না)": "openrouter/free",
+        "🎨 স্ক্রিনশট থেকে ডিজাইন ক্লোন (Gemini)": "google/gemini-2.0-flash-exp:free",
         "🧠 জটিল লজিক ও ডিবাগিং (DeepSeek R1)": "deepseek/deepseek-r1:free",
-        "⚡ অল-ইন-ওয়ান সুপারফাস্ট (DeepSeek V3)": "deepseek/deepseek-chat:free"
+        "⚡ সুপারফাস্ট কোডিং (Llama 3.3 70B)": "meta-llama/llama-3.3-70b-instruct:free"
     }
     
     selected_model = model_map[model_choice]
@@ -69,7 +69,6 @@ with st.sidebar:
     )
     if uploaded_image:
         st.image(uploaded_image, caption="আপলোড করা প্রিভিউ", use_container_width=True)
-        st.info("💡 মনে রাখবেন: স্ক্রিনশট থেকে কোড বানাতে মডেল হিসেবে অবশ্যই 'Gemini 2.0 Flash' সিলেক্ট রাখবেন।")
 
 # ৪. চ্যাট মেমোরি ইনিশিয়ালাইজ করা
 if "messages" not in st.session_state:
@@ -82,17 +81,15 @@ for message in st.session_state.messages:
 
 # ৫. ইউজার ইনপুট ও এআই রেসপন্স
 if prompt := st.chat_input("কী বানাতে চান বা ওয়েবসাইট সম্পর্কে বিস্তারিত লিখুন..."):
-    # ইউজারের প্রম্পট যোগ করা
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    # এআই-এর রেসপন্স জেনারেট করা
     with st.chat_message("assistant"):
         message_placeholder = st.empty()
         full_response = ""
 
-        # সিস্টেম প্রম্পট (যা কোড কাটিং বা সংক্ষেপ করা বন্ধ করবে)
+        # সিস্টেম প্রম্পট (উচ্চমানের ফুল-স্ট্যাক ও ডিজাইন কোডের জন্য)
         api_messages = [
             {
                 "role": "system",
@@ -100,16 +97,16 @@ if prompt := st.chat_input("কী বানাতে চান বা ওয়ে
                     "You are an expert full-stack developer and pixel-perfect UI designer. "
                     "When building websites, always write full, production-ready, beautiful code using modern HTML5, Tailwind CSS, and JavaScript. "
                     "If given an image or screenshot, clone the layout, exact colors, spacing, and buttons accurately. "
-                    "NEVER omit code, never write placeholders like '/* code here */', and output complete ready-to-run files."
+                    "Never omit code, never write placeholders like '/* code here */', and output complete ready-to-run files."
                 )
             }
         ]
 
-        # পুরনো টেক্সট হিস্ট্রি যোগ করা (মেমোরি সেভ রাখতে)
+        # পুরনো চ্যাট হিস্ট্রি যোগ করা
         for msg in st.session_state.messages[:-1]:
             api_messages.append({"role": msg["role"], "content": msg["content"]})
 
-        # বর্তমান মেসেজ তৈরি (ছবি থাকলে ছবিসহ)
+        # বর্তমান প্রম্পট (ছবি থাকলে ছবিসহ এনকোড করা)
         user_content = [{"type": "text", "text": prompt}]
         
         if uploaded_image:
@@ -142,6 +139,6 @@ if prompt := st.chat_input("কী বানাতে চান বা ওয়ে
         except Exception as e:
             error_msg = f"সার্ভার এরর: {str(e)}"
             st.error(error_msg)
-            full_response = "মডেল রেসপন্স করতে পারেনি। সাইডবার থেকে অন্য মডেল সিলেক্ট করে আবার চেষ্টা করুন।"
+            full_response = "মডেল রেসপন্স করতে পারেনি। সাইডবার থেকে 'অটোমেটিক ফ্রি এআই' সিলেক্ট করে চেষ্টা করুন।"
 
     st.session_state.messages.append({"role": "assistant", "content": full_response})
