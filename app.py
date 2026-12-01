@@ -3,7 +3,7 @@ from openai import OpenAI
 import os
 import base64
 
-# ১. ফাস্ট লোডিং পেজ কনফিগারেশন
+# ১. পেজ সেটআপ ও ফাস্ট লোডিং
 st.set_page_config(
     page_title="AI Studio",
     page_icon="⚡",
@@ -11,16 +11,15 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# ক্লিন গুগল এআই স্টুডিও স্টাইল CSS
+# ক্লিন গুগল এআই স্টুডিও স্টাইল CSS (অপ্রয়োজনীয় গ্যাপ ও প্যাডিং কমানো)
 st.markdown("""
     <style>
-    .block-container {padding-top: 1rem; padding-bottom: 6rem;}
-    .stChatInput {bottom: 10px;}
-    .user-img-card {border-radius: 8px; margin-bottom: 8px;}
+    .block-container {padding-top: 1rem; padding-bottom: 5rem;}
+    [data-testid="stChatMessage"] {padding: 0.8rem 1rem;}
     </style>
 """, unsafe_allow_html=True)
 
-# ২. ওপেনরাউটার ক্লায়েন্ট ক্যাশ (ইনস্ট্যান্ট লোডের জন্য)
+# ২. ওপেনরাউটার ক্লায়েন্ট
 @st.cache_resource
 def get_client(key):
     return OpenAI(
@@ -31,7 +30,7 @@ def get_client(key):
 
 api_key = os.environ.get("OPENROUTER_API_KEY")
 if not api_key:
-    st.error("OPENROUTER_API_KEY পাওয়া যায়নি! Render সেটিংসে এটি যোগ করুন।")
+    st.error("⚠️ OPENROUTER_API_KEY পাওয়া যায়নি! Render Environment Variables চেক করুন।")
     st.stop()
 
 client = get_client(api_key)
@@ -40,6 +39,7 @@ client = get_client(api_key)
 with st.sidebar:
     st.markdown("### 🤖 অ্যাক্টিভ মডেল")
     st.success("Qwen (কুয়েন) - ফুলস্ট্যাক ও ডিজাইন এআই")
+    st.caption("কোডিং, ওয়েব ডিজাইন ও পিক্সেল-পারফেক্ট ক্লোনিং।")
     st.divider()
     
     if st.button("🗑️ নতুন চ্যাট শুরু করুন", use_container_width=True):
@@ -49,67 +49,67 @@ with st.sidebar:
 
     st.markdown("### 📜 সাম্প্রতিক প্রশ্নসমূহ")
     if "history_titles" in st.session_state and st.session_state.history_titles:
-        for idx, title in enumerate(st.session_state.history_titles[-8:], 1):
-            st.caption(f"{idx}. {title[:30]}...")
+        for idx, title in enumerate(st.session_state.history_titles[-10:], 1):
+            st.caption(f"{idx}. {title[:28]}...")
     else:
-        st.caption("এখনো কোনো চ্যাট হিস্ট্রি নেই।")
+        st.caption("কোনো হিস্ট্রি নেই।")
 
-# ৪. সেশন স্টেট ইনিশিয়ালাইজেশন
+# ৪. সেশন স্টেট
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
 if "history_titles" not in st.session_state:
     st.session_state.history_titles = []
 
-if "uploader_key" not in st.session_state:
-    st.session_state.uploader_key = 0
-
-# ৫. চ্যাট হিস্ট্রি ডিসপ্লে (ইউজারের ছবির থাম্বনেইল সহ)
+# ৫. চ্যাট হিস্ট্রি প্রদর্শন (ছবি থাকলে চ্যাটের ভেতর দেখানো)
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         if msg["role"] == "user":
-            # ইউজার কোনো ছবি পাঠিয়ে থাকলে তা মেসেজের ভেতরে দেখানো
-            if "image_bytes" in msg and msg["image_bytes"]:
-                st.image(msg["image_bytes"], width=200, caption="সংযুক্ত স্ক্রিনশট")
-            st.markdown(msg["content"])
+            if msg.get("image_bytes"):
+                st.image(msg["image_bytes"], width=220, caption="সংযুক্ত স্ক্রিনশট")
+            if msg.get("content"):
+                st.markdown(msg["content"])
         else:
-            # এআই রেসপন্স ও কপি অপশন
             st.markdown(msg["content"])
             st.code(msg["content"], language="markdown")
 
-# ৬. নিচে গুগল এআই স্টুডিওর মতো ছবি আপলোড বক্স
-with st.container():
-    uploaded_file = st.file_uploader(
-        "ছবি আপলোড করুন",
-        type=["png", "jpg", "jpeg"],
-        key=f"file_up_{st.session_state.uploader_key}",
-        label_visibility="collapsed"
-    )
-    # ছবি সিলেক্ট করা থাকলে নিচে ছোট প্রিভিউ দেখাবে
-    if uploaded_file:
-        st.image(uploaded_file, width=120, caption="সংযুক্ত হয়েছে (মেসেজ পাঠালে সাথে যাবে)")
+# ৬. ইনপুট বক্সের ভেতরেই ছবি আপলোড অপশন (Google AI Studio স্টাইল)
+prompt_data = st.chat_input(
+    placeholder="এখানে লিখুন...",
+    accept_file=True,
+    file_type=["png", "jpg", "jpeg"]
+)
 
-# ৭. ইউজার ইনপুট ও প্রসেসিং
-if prompt := st.chat_input("এখানে লিখুন..."):
-    # মেসেজ হিস্ট্রিতে ডাটা সাজানো
-    img_data = uploaded_file.getvalue() if uploaded_file else None
-    img_type = uploaded_file.type if uploaded_file else None
+# ৭. ইউজার মেসেজ পাঠালে
+if prompt_data:
+    # টেক্সট এবং ফাইল বের করা
+    user_text = prompt_data.text if hasattr(prompt_data, "text") else str(prompt_data)
+    files = prompt_data.files if hasattr(prompt_data, "files") else []
+    
+    img_data = None
+    img_type = None
+    if files:
+        img_data = files[0].getvalue()
+        img_type = files[0].type
 
-    # চ্যাট লিস্টে সংরক্ষণ
-    st.session_state.history_titles.append(prompt)
+    display_title = user_text if user_text else "সংযুক্ত স্ক্রিনশট"
+    st.session_state.history_titles.append(display_title)
+
+    # ইউজারের চ্যাটে সংরক্ষণ
     st.session_state.messages.append({
         "role": "user",
-        "content": prompt,
+        "content": user_text,
         "image_bytes": img_data
     })
 
     # স্ক্রিনে ইউজারের মেসেজ ও ছবি দেখানো
     with st.chat_message("user"):
         if img_data:
-            st.image(img_data, width=200, caption="সংযুক্ত স্ক্রিনশট")
-        st.markdown(prompt)
+            st.image(img_data, width=220, caption="সংযুক্ত স্ক্রিনশট")
+        if user_text:
+            st.markdown(user_text)
 
-    # এআই-এর কাছে রিকোয়েস্ট তৈরি
+    # এআই-এর প্রসেসিং
     with st.chat_message("assistant"):
         message_placeholder = st.empty()
         full_response = ""
@@ -128,10 +128,13 @@ if prompt := st.chat_input("এখানে লিখুন..."):
 
         # পূর্বের কথোপকথন
         for m in st.session_state.messages[:-1]:
-            api_messages.append({"role": m["role"], "content": m["content"]})
+            if m.get("content"):
+                api_messages.append({"role": m["role"], "content": m["content"]})
 
-        # বর্তমান প্রম্পট (ছবি থাকলে বেস৬৪ এনকোড করে পাঠানো)
-        user_content = [{"type": "text", "text": prompt}]
+        # বর্তমান প্রম্পট
+        user_content = []
+        if user_text:
+            user_content.append({"type": "text", "text": user_text})
         if img_data:
             b64_img = base64.b64encode(img_data).decode("utf-8")
             user_content.append({
@@ -142,7 +145,6 @@ if prompt := st.chat_input("এখানে লিখুন..."):
         api_messages.append({"role": "user", "content": user_content})
 
         try:
-            # স্বয়ংক্রিয় ওপেনরাউটার ফ্রি ইঞ্জিন
             response = client.chat.completions.create(
                 model="openrouter/free",
                 messages=api_messages,
@@ -162,8 +164,4 @@ if prompt := st.chat_input("এখানে লিখুন..."):
             message_placeholder.error(full_response)
 
     st.session_state.messages.append({"role": "assistant", "content": full_response})
-
-    # মেসেজ পাঠানোর পর আপলোড বক্সটি স্বয়ংক্রিয়ভাবে ক্লিয়ার করে দেওয়া
-    if uploaded_file:
-        st.session_state.uploader_key += 1
-        st.rerun()
+    st.rerun()
