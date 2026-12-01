@@ -11,11 +11,13 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# ক্লিন গুগল এআই স্টুডিও স্টাইল CSS (অপ্রয়োজনীয় গ্যাপ ও প্যাডিং কমানো)
+# গুগল এআই স্টুডিও স্টাইল CSS
 st.markdown("""
     <style>
     .block-container {padding-top: 1rem; padding-bottom: 5rem;}
     [data-testid="stChatMessage"] {padding: 0.8rem 1rem;}
+    /* কোড ব্লকের কপি বাটন সুন্দর দেখানো */
+    .stCodeBlock {border-radius: 8px;}
     </style>
 """, unsafe_allow_html=True)
 
@@ -61,7 +63,7 @@ if "messages" not in st.session_state:
 if "history_titles" not in st.session_state:
     st.session_state.history_titles = []
 
-# ৫. চ্যাট হিস্ট্রি প্রদর্শন (ছবি থাকলে চ্যাটের ভেতর দেখানো)
+# ৫. চ্যাট হিস্ট্রি প্রদর্শন (মাত্র একবার আসবে এবং কোডে কপি বাটন থাকবে)
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         if msg["role"] == "user":
@@ -70,10 +72,10 @@ for msg in st.session_state.messages:
             if msg.get("content"):
                 st.markdown(msg["content"])
         else:
+            # এআই রেসপন্স মাত্র একবার রেন্ডার হবে (কোড ব্লকে অটো কপি বাটন থাকে)
             st.markdown(msg["content"])
-            st.code(msg["content"], language="markdown")
 
-# ৬. ইনপুট বক্সের ভেতরেই ছবি আপলোড অপশন (Google AI Studio স্টাইল)
+# ৬. ইনপুট বক্সের ভেতরেই ফাইল আপলোড অপশন
 prompt_data = st.chat_input(
     placeholder="এখানে লিখুন...",
     accept_file=True,
@@ -82,7 +84,6 @@ prompt_data = st.chat_input(
 
 # ৭. ইউজার মেসেজ পাঠালে
 if prompt_data:
-    # টেক্সট এবং ফাইল বের করা
     user_text = prompt_data.text if hasattr(prompt_data, "text") else str(prompt_data)
     files = prompt_data.files if hasattr(prompt_data, "files") else []
     
@@ -114,14 +115,15 @@ if prompt_data:
         message_placeholder = st.empty()
         full_response = ""
 
+        # সিস্টেম প্রম্পট (গুগল এআই স্টুডিও স্টাইলে কোড ফাইল সাজিয়ে দেওয়ার জন্য)
         api_messages = [
             {
                 "role": "system",
                 "content": (
-                    "You are Qwen, a world-class coding and UI/UX expert. "
-                    "Write complete, production-ready, beautiful code. "
-                    "If an image or website screenshot is provided, clone its layout, colors, buttons, and design pixel-by-pixel. "
-                    "Never omit or shorten code."
+                    "You are Qwen, an expert full-stack developer and UI/UX engineer. "
+                    "Always organize code files cleanly like Google AI Studio. "
+                    "For each file, clearly write the file name (e.g., '### 1. index.html') and place the code inside standard markdown code blocks (e.g., ```html ... ```). "
+                    "Never omit or truncate code. Provide complete, ready-to-run files with modern design."
                 )
             }
         ]
@@ -156,12 +158,11 @@ if prompt_data:
                 full_response += content
                 message_placeholder.markdown(full_response + "▌")
 
+            # ফাইনাল রেসপন্স মাত্র একবার প্রিন্ট হবে
             message_placeholder.markdown(full_response)
-            st.code(full_response, language="markdown")
 
         except Exception as e:
             full_response = f"সার্ভার এরর: {str(e)}"
             message_placeholder.error(full_response)
 
     st.session_state.messages.append({"role": "assistant", "content": full_response})
-    st.rerun()
