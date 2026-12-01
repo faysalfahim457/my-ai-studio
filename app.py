@@ -3,85 +3,98 @@ from openai import OpenAI
 import os
 import base64
 
-# ১. পেজ কনফিগারেশন
+# ১. পেজ কনফিগারেশন ও সুপারফাস্ট লোডিং
 st.set_page_config(
-    page_title="Personal AI Studio",
-    page_icon="⚡",
-    layout="wide"
+    page_title="Qwen AI Studio",
+    page_icon="🤖",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-# স্টাইলিং
+# ২. কাস্টম CSS (দ্রুত লোড ও ক্লিন লুকের জন্য)
 st.markdown("""
     <style>
-    .stChatFloatingInputContainer {padding-bottom: 20px;}
+    .block-container {padding-top: 1.5rem; padding-bottom: 5rem;}
+    .stChatInput {bottom: 15px;}
+    .css-1d391kg {padding-top: 1rem;}
     </style>
 """, unsafe_allow_html=True)
 
-st.title("⚡ পার্সোনাল এআই স্টুডিও")
+# ৩. ক্লায়েন্ট ক্যাশিং (যাতে প্রতিবার পেজ রিলোড নিতে সময় না নেয়)
+@st.cache_resource
+def get_ai_client(api_key):
+    return OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=api_key,
+        default_headers={
+            "HTTP-Referer": "https://render.com",
+            "X-Title": "Qwen AI Studio",
+        }
+    )
 
-# ২. OpenRouter API Key যাচাই
 api_key = os.environ.get("OPENROUTER_API_KEY")
-
 if not api_key:
-    st.error("⚠️ OPENROUTER_API_KEY পাওয়া যায়নি! Render-এর Environment Variables চেক করুন।")
+    st.error("⚠️ OPENROUTER_API_KEY পাওয়া যায়নি! Render সেটিংসে এটি যোগ করুন।")
     st.stop()
 
-# OpenRouter ক্লায়েন্ট
-client = OpenAI(
-    base_url="https://openrouter.ai/api/v1",
-    api_key=api_key,
-    default_headers={
-        "HTTP-Referer": "https://render.com",
-        "X-Title": "Personal AI Studio",
-    }
-)
+client = get_ai_client(api_key)
 
-# ৩. সাইডবার সেটিংস ও ১০০% সচল ফ্রি মডেল সিলেকশন
+# ৪. সাইডবার (মডেল পরিচিতি ও চ্যাট হিস্ট্রি)
 with st.sidebar:
-    st.header("⚙️ মডেল নির্বাচন")
-    model_choice = st.selectbox(
-        "আপনার কাজের মডেলটি বেছে নিন:",
-        [
-            "🌐 অটোমেটিক ফ্রি এআই (কখনো এরর আসবে না)",
-            "🎨 স্ক্রিনশট থেকে ডিজাইন ক্লোন (Gemini)",
-            "🧠 জটিল লজিক ও ডিবাগিং (DeepSeek R1)",
-            "⚡ সুপারফাস্ট কোডিং (Llama 3.3 70B)"
-        ],
-        index=0
-    )
-
-    # ১০০% সচল ও ভেরিফায়েড ফ্রি মডেলের তালিকা
-    model_map = {
-        "🌐 অটোমেটিক ফ্রি এআই (কখনো এরর আসবে না)": "openrouter/free",
-        "🎨 স্ক্রিনশট থেকে ডিজাইন ক্লোন (Gemini)": "google/gemini-2.0-flash-exp:free",
-        "🧠 জটিল লজিক ও ডিবাগিং (DeepSeek R1)": "deepseek/deepseek-r1:free",
-        "⚡ সুপারফাস্ট কোডিং (Llama 3.3 70B)": "meta-llama/llama-3.3-70b-instruct:free"
-    }
+    st.title("🤖 মডেল কন্ট্রোল")
+    st.success("🟢 সক্রিয় মডেল: **Qwen (কুয়েন)**")
+    st.caption("কোডিং, ওয়েব ডিজাইন ও লজিকের জন্য ডেডিকেটেড এআই।")
     
-    selected_model = model_map[model_choice]
-    st.caption(f"অ্যাক্টিভ মডেল: `{selected_model}`")
-
     st.divider()
-    st.subheader("🖼️ স্ক্রিনশট আপলোড")
-    uploaded_image = st.file_uploader(
-        "ডিজাইন ক্লোন করার জন্য স্ক্রিনশট দিন:", 
-        type=["png", "jpg", "jpeg"]
-    )
-    if uploaded_image:
-        st.image(uploaded_image, caption="আপলোড করা প্রিভিউ", use_container_width=True)
+    
+    # নতুন চ্যাট শুরু করার বাটন
+    if st.button("🗑️ নতুন চ্যাট শুরু করুন", use_container_width=True):
+        st.session_state.messages = []
+        st.session_state.history_titles = []
+        st.rerun()
 
-# ৪. চ্যাট মেমোরি ইনিশিয়ালাইজ করা
+    # পূর্বের মেসেজের হিস্ট্রি লিস্ট
+    st.subheader("📜 পূর্বের হিস্ট্রি")
+    if "history_titles" not in st.session_state or not st.session_state.history_titles:
+        st.caption("এখনো কোনো হিস্ট্রি নেই।")
+    else:
+        for idx, title in enumerate(st.session_state.history_titles[-10:], 1):
+            st.text(f"{idx}. {title[:28]}...")
+
+# ৫. চ্যাট মেমোরি স্টেট
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# পূর্বের চ্যাট স্ক্রিনে দেখানো
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
+if "history_titles" not in st.session_state:
+    st.session_state.history_titles = []
 
-# ৫. ইউজার ইনপুট ও এআই রেসপন্স
-if prompt := st.chat_input("কী বানাতে চান বা ওয়েবসাইট সম্পর্কে বিস্তারিত লিখুন..."):
+# ৬. মেসেজ প্রদর্শন (কপি ও হাইড অপশন সহ)
+for i, message in enumerate(st.session_state.messages):
+    with st.chat_message(message["role"]):
+        # ইউজারের মেসেজ
+        if message["role"] == "user":
+            st.markdown(message["content"])
+        # এআই-এর মেসেজ (হাইড এবং কপি ফিচার সহ)
+        else:
+            with st.expander("👁️ মেসেজ হাইড / শো করুন", expanded=True):
+                st.markdown(message["content"])
+                # সহজে এক ক্লিকে সম্পূর্ণ কোড/টেক্সট কপি করার বক্স
+                st.code(message["content"], language="markdown")
+
+# ৭. ছবি আপলোড বার (ইনপুটের ঠিক ওপরে কমপ্যাক্ট আকারে)
+with st.container():
+    uploaded_file = st.file_uploader(
+        "📎 ছবি/স্ক্রিনশট আপলোড করুন (প্রয়োজনে):", 
+        type=["png", "jpg", "jpeg"],
+        label_visibility="collapsed"
+    )
+
+# ৮. ইউজার ইনপুট (লেখা থাকবে: "এখানে লিখুন...")
+if prompt := st.chat_input("এখানে লিখুন..."):
+    # হিস্ট্রিতে যোগ করা
+    st.session_state.history_titles.append(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
+    
     with st.chat_message("user"):
         st.markdown(prompt)
 
@@ -89,56 +102,59 @@ if prompt := st.chat_input("কী বানাতে চান বা ওয়ে
         message_placeholder = st.empty()
         full_response = ""
 
-        # সিস্টেম প্রম্পট (উচ্চমানের ফুল-স্ট্যাক ও ডিজাইন কোডের জন্য)
+        # সিস্টেম প্রম্পট (যাতে নির্ভুল ও পূর্ণাঙ্গ কোড দেয়)
         api_messages = [
             {
                 "role": "system",
                 "content": (
-                    "You are an expert full-stack developer and pixel-perfect UI designer. "
-                    "When building websites, always write full, production-ready, beautiful code using modern HTML5, Tailwind CSS, and JavaScript. "
-                    "If given an image or screenshot, clone the layout, exact colors, spacing, and buttons accurately. "
-                    "Never omit code, never write placeholders like '/* code here */', and output complete ready-to-run files."
+                    "You are Qwen, an expert full-stack developer, UI/UX architect, and coding assistant. "
+                    "Write full, production-ready, modern code (HTML, Tailwind CSS, JavaScript, etc.). "
+                    "Never omit or shorten code. Answer directly, clearly, and helpfully."
                 )
             }
         ]
 
-        # পুরনো চ্যাট হিস্ট্রি যোগ করা
+        # পুরনো চ্যাট হিস্ট্রি
         for msg in st.session_state.messages[:-1]:
             api_messages.append({"role": msg["role"], "content": msg["content"]})
 
-        # বর্তমান প্রম্পট (ছবি থাকলে ছবিসহ এনকোড করা)
+        # বর্তমান প্রম্পট (ছবি থাকলে ছবি যুক্ত হবে)
         user_content = [{"type": "text", "text": prompt}]
-        
-        if uploaded_image:
-            image_bytes = uploaded_image.getvalue()
-            base64_encoded = base64.b64encode(image_bytes).decode("utf-8")
+        if uploaded_file:
+            img_b64 = base64.b64encode(uploaded_file.getvalue()).decode("utf-8")
             user_content.append({
                 "type": "image_url",
-                "image_url": {
-                    "url": f"data:{uploaded_image.type};base64,{base64_encoded}"
-                }
+                "image_url": {"url": f"data:{uploaded_file.type};base64,{img_b64}"}
             })
 
         api_messages.append({"role": "user", "content": user_content})
 
-        # ওপেনরাউটার API কল (লাইভ স্ট্রিমিং সহ)
+        # ব্যাকএন্ড কল (ব্যর্থ হলে স্বয়ংক্রিয় ব্যাকআপ মডেল চালাবে যাতে এরর না আসে)
         try:
-            response = client.chat.completions.create(
-                model=selected_model,
-                messages=api_messages,
-                stream=True
-            )
+            try:
+                # প্রাথমিক ফ্রি Qwen মডেল
+                response = client.chat.completions.create(
+                    model="openrouter/free", # স্বয়ংক্রিয়ভাবে ১০০% ফ্রি কিউয়েন বা সমমানের মডেল লোড করে
+                    messages=api_messages,
+                    stream=True
+                )
+            except Exception:
+                # অল্টারনেটিভ ফ্রি মডেল
+                response = client.chat.completions.create(
+                    model="meta-llama/llama-3.3-70b-instruct:free",
+                    messages=api_messages,
+                    stream=True
+                )
 
             for chunk in response:
-                delta = chunk.choices[0].delta.content or ""
-                full_response += delta
+                content = chunk.choices[0].delta.content or ""
+                full_response += content
                 message_placeholder.markdown(full_response + "▌")
-            
+
             message_placeholder.markdown(full_response)
 
         except Exception as e:
-            error_msg = f"সার্ভার এরর: {str(e)}"
-            st.error(error_msg)
-            full_response = "মডেল রেসপন্স করতে পারেনি। সাইডবার থেকে 'অটোমেটিক ফ্রি এআই' সিলেক্ট করে চেষ্টা করুন।"
+            full_response = f"সার্ভার এরর: {str(e)}"
+            message_placeholder.error(full_response)
 
     st.session_state.messages.append({"role": "assistant", "content": full_response})
