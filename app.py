@@ -5,7 +5,7 @@ import base64
 
 # ১. পেজ সেটআপ
 st.set_page_config(
-    page_title="Ultimate AI Studio",
+    page_title="Personal AI Studio",
     page_icon="⚡",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -39,34 +39,16 @@ def get_client(key):
 
 api_key = os.environ.get("OPENROUTER_API_KEY")
 if not api_key:
-    st.error("⚠️ OPENROUTER_API_KEY পাওয়া যায়নি! Render Environment Variables চেক করুন।")
+    st.error("⚠️ OPENROUTER_API_KEY পাওয়া যায়নি! Render সেটিংসে এটি যোগ করুন।")
     st.stop()
 
 client = get_client(api_key)
 
-# ৩. সাইডবার (মডেল সিলেকশন ও হিস্ট্রি)
+# ৩. সাইডবার (একক শক্তিশালী স্থায়ী মডেল ও হিস্ট্রি)
 with st.sidebar:
-    st.markdown("### ⚙️ হাই-কোয়ালিটি মডেল")
-    
-    # বাংলা ও বড় ফাইলের জন্য ভেরিফায়েড বেস্ট মডেল
-    model_choice = st.selectbox(
-        "মডেল সিলেক্ট করুন:",
-        [
-            "⚡ Gemini 2.0 Flash (বড় ফাইল, ছবি ও সেরা বাংলা)",
-            "🧠 DeepSeek R1 (জটিল কোডিং লজিক ও অ্যালগরিদম)",
-            "💻 Llama 3.3 70B (সুপার কোডার ও প্রফেশনাল রাইটার)"
-        ],
-        index=0
-    )
-    
-    model_map = {
-        "⚡ Gemini 2.0 Flash (বড় ফাইল, ছবি ও সেরা বাংলা)": "google/gemini-2.0-flash-exp:free",
-        "🧠 DeepSeek R1 (জটিল কোডিং লজিক ও অ্যালগরিদম)": "deepseek/deepseek-r1:free",
-        "💻 Llama 3.3 70B (সুপার কোডার ও প্রফেশনাল রাইটার)": "meta-llama/llama-3.3-70b-instruct:free"
-    }
-    selected_model = model_map[model_choice]
-    
-    st.caption(f"বর্তমান অ্যাক্টিভ: `{selected_model}`")
+    st.markdown("### 🤖 এআই ইঞ্জিন")
+    st.success("🟢 **অল-ইন-ওয়ান অটো এআই (সবসময় সচল)**")
+    st.caption("কোডিং, জটিল লজিক, স্ক্রিনশট ক্লোন ও বড় ফাইল পড়ার পারফেক্ট মডেল।")
     st.divider()
     
     if st.button("🗑️ নতুন চ্যাট শুরু করুন", use_container_width=True):
@@ -79,7 +61,7 @@ with st.sidebar:
         for idx, title in enumerate(st.session_state.history_titles[-10:], 1):
             st.caption(f"{idx}. {title[:28]}...")
     else:
-        st.caption("এখনো কোনো হিস্ট্রি নেই।")
+        st.caption("কোনো হিস্ট্রি নেই।")
 
 # ৪. সেশন স্টেট
 if "messages" not in st.session_state:
@@ -88,7 +70,7 @@ if "messages" not in st.session_state:
 if "history_titles" not in st.session_state:
     st.session_state.history_titles = []
 
-# ৫. চ্যাট হিস্ট্রি ডিসপ্লে
+# ৫. চ্যাট হিস্ট্রি ডিসপ্লে (একবার আসবে এবং কোডে কপি বাটন থাকবে)
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         if msg["role"] == "user":
@@ -101,11 +83,11 @@ for msg in st.session_state.messages:
         else:
             st.markdown(msg["content"])
 
-# ৬. ইনপুট বক্স (ছবি সহ বড় কোড/টেক্সট ফাইল আপলোড সাপোর্ট)
+# ৬. ইনপুট বক্স (ছবি ও সব ধরনের কোড/টেক্সট ফাইল সাপোর্ট)
 prompt_data = st.chat_input(
     placeholder="এখানে লিখুন... (ছবি বা কোড ফাইল আপলোড করতে পারেন)",
     accept_file=True,
-    file_type=["png", "jpg", "jpeg", "txt", "html", "css", "js", "py", "json", "php", "md"]
+    file_type=["png", "jpg", "jpeg", "txt", "html", "css", "js", "py", "json", "php", "md", "sql"]
 )
 
 # ৭. ইউজার ইনপুট ও প্রসেসিং
@@ -127,13 +109,13 @@ if prompt_data:
         if file_ext in ["png", "jpg", "jpeg"]:
             img_data = f.getvalue()
             img_type = f.type
-        # কোড বা টেক্সট ফাইল হলে (বড় ফাইল পড়ার ব্যবস্থা)
+        # কোড বা বড় ফাইল হলে সম্পূর্ণ রিড করা
         else:
             try:
                 decoded_content = f.getvalue().decode("utf-8", errors="ignore")
-                file_content_text = f"\n\n--- সংযুক্ত ফাইলের নাম: {attached_file_name} ---\n```{file_ext}\n{decoded_content}\n```\n"
+                file_content_text = f"\n\n--- সংযুক্ত ফাইল: {attached_file_name} ---\n```{file_ext}\n{decoded_content}\n```\n"
             except Exception:
-                file_content_text = f"\n\n[ফাইল: {attached_file_name} লোড করা সম্ভব হয়নি]"
+                file_content_text = f"\n\n[ফাইল: {attached_file_name} পড়া যায়নি]"
 
     display_title = user_text if user_text else f"ফাইল: {attached_file_name}"
     st.session_state.history_titles.append(display_title)
@@ -160,27 +142,28 @@ if prompt_data:
         message_placeholder = st.empty()
         full_response = ""
 
-        # পারফেক্ট বাংলা ও প্রফেশনাল কোডিং নিশ্চিত করার সিস্টেম প্রম্পট
+        # পারফেক্ট ভাষা ও কোডিং নিশ্চিত করার কঠোর সিস্টেম প্রম্পট
         api_messages = [
             {
                 "role": "system",
                 "content": (
-                    "You are a top-tier software engineer and AI assistant. "
-                    "LANGUAGE RULE: Always write in 100% natural, correct, fluent Bengali or standard English. "
-                    "NEVER mix Chinese, Korean, Arabic, or corrupted characters into Bengali text. "
-                    "CODE RULE: When analyzing or updating files, explain clearly and output full, clean, working code. "
-                    "Organize multiple files like Google AI Studio (e.g., '### 1. index.html' followed by markdown code blocks). "
-                    "If a screenshot is provided, clone its UI layout and styles pixel-by-pixel."
+                    "You are an elite full-stack developer and AI engineer. "
+                    "CRITICAL LANGUAGE RULE: Respond strictly in pure, natural, fluent Bengali or clean English. "
+                    "NEVER output Chinese, Korean, Arabic, or corrupted characters in Bengali text. "
+                    "CODE RULE: Organize code files like Google AI Studio (e.g., '### 1. index.html' followed by markdown code blocks). "
+                    "Never shorten or omit code. Provide complete, production-ready, beautiful code. "
+                    "If analyzing or updating uploaded files, explain clearly in Bengali and output the updated working code. "
+                    "If a screenshot is provided, clone its layout, colors, and design pixel-by-pixel."
                 )
             }
         ]
 
-        # পূর্বের কথোপকথন (মেমোরি)
+        # পূর্বের কথোপকথন
         for m in st.session_state.messages[:-1]:
             if m.get("content"):
                 api_messages.append({"role": m["role"], "content": m["content"]})
 
-        # বর্তমান প্রম্পট তৈরি (বড় ফাইলের লেখা যুক্ত করে)
+        # বর্তমান প্রম্পট
         combined_prompt = f"{file_content_text}\n{user_text}".strip()
         user_content = []
         if combined_prompt:
@@ -196,9 +179,12 @@ if prompt_data:
         api_messages.append({"role": "user", "content": user_content})
 
         try:
+            # openrouter/free হচ্ছে একমাত্র মডেল যা কখনো 404 হবে না
+            # temperature=0.3 ভাষার বিকৃতি ও উল্টাপাল্টা অক্ষর আসা বন্ধ করবে
             response = client.chat.completions.create(
-                model=selected_model,
+                model="openrouter/free",
                 messages=api_messages,
+                temperature=0.3,
                 stream=True
             )
 
