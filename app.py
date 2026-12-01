@@ -224,10 +224,8 @@ if prompt_data:
         else:
             api_messages.append({"role": "user", "content": combined_prompt})
 
-        # ১০০% সচল Qwen (কুয়েন) মডেলের তালিকা (একটিতে সমস্যা হলে স্বয়ংক্রিয়ভাবে অন্যটিতে যাবে)
+        # সচল Qwen ও ওপেনরাউটার ফ্রি মডেলের সহজ ও নিরাপদ লিস্ট (কোনো extra_body ছাড়াই সরাসরি কল)
         qwen_models_to_try = [
-            "qwen/qwen3.8-27b:free",
-            "qwen/qwen3.6-plus:free",
             "qwen/qwen-2.5-7b-instruct:free",
             "openrouter/free"
         ]
@@ -241,10 +239,7 @@ if prompt_data:
                     model=model_name,
                     messages=api_messages,
                     temperature=0.3,
-                    stream=True,
-                    extra_body={
-                        "models": qwen_models_to_try
-                    }
+                    stream=True
                 )
                 break
             except Exception as err:
